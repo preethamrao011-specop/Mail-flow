@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MailFlow — Domains & Warmup</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/dist/tabler-icons.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fff;--bg2:#f8f8f6;--bg3:#f2f1ee;
+  --text:#1a1a18;--text2:#6b6b66;--text3:#9c9b95;
+  --border:rgba(0,0,0,.1);--border2:rgba(0,0,0,.18);
+  --blue:#1a6ef5;--blue-bg:#e8f0fe;--blue-text:#0c447c;
+  --green:#16a34a;--green-bg:#dcfce7;--green-text:#14532d;
+  --amber:#d97706;--amber-bg:#fef3c7;--amber-text:#78350f;
+  --red:#dc2626;--red-bg:#fee2e2;--red-text:#7f1d1d;
+  --purple:#7c3aed;--purple-bg:#f3e8ff;--purple-text:#4c1d95;
+  --radius:8px;--radius-lg:10px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1c1a;--bg2:#252523;--bg3:#2e2e2b;
+    --text:#e8e7e1;--text2:#a0a09a;--text3:#6b6b65;
+    --border:rgba(255,255,255,.1);--border2:rgba(255,255,255,.18);
+    --blue:#4a8ff7;--blue-bg:#0c1e3d;--blue-text:#93b8f9;
+    --green:#22c55e;--green-bg:#052e16;--green-text:#86efac;
+    --amber:#f59e0b;--amber-bg:#2d1a00;--amber-text:#fcd34d;
+    --red:#f87171;--red-bg:#450a0a;--red-text:#fca5a5;
+    --purple:#a78bfa;--purple-bg:#2e1065;--purple-text:#c4b5fd;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;background:var(--bg);color:var(--text);line-height:1.5}
+
+/* Layout */
+.shell{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:200px;background:var(--bg2);border-right:0.5px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{padding:10px 18px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg)}
+.content{flex:1;overflow-y:auto;padding:18px}
+
+/* Sidebar */
+.logo{padding:14px 14px 10px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;border-bottom:0.5px solid var(--border)}
+.logo-icon{width:24px;height:24px;background:var(--blue);border-radius:6px;display:flex;align-items:center;justify-content:center;color:white;font-size:13px}
+.nav-section{font-size:10px;font-weight:500;color:var(--text3);padding:10px 12px 4px;text-transform:uppercase;letter-spacing:.06em}
+.nav-item{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12.5px;margin:1px 6px;transition:background .1s}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--bg);color:var(--blue);font-weight:500}
+.nav-item i{font-size:15px;width:16px;text-align:center}
+.sidebar-footer{padding:12px;border-top:0.5px solid var(--border);margin-top:auto}
+.health-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:var(--radius);font-size:12px;cursor:pointer;border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-family:inherit;transition:background .1s}
+.btn:hover{background:var(--bg2)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{opacity:.9}
+.btn.sm{padding:4px 9px;font-size:11px}
+.btn.danger{color:var(--red);border-color:var(--red-bg)}
+.btn.danger:hover{background:var(--red-bg)}
+
+/* Pills */
+.pill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500}
+.pill-green{background:var(--green-bg);color:var(--green-text)}
+.pill-blue{background:var(--blue-bg);color:var(--blue-text)}
+.pill-amber{background:var(--amber-bg);color:var(--amber-text)}
+.pill-red{background:var(--red-bg);color:var(--red-text)}
+.pill-gray{background:var(--bg3);color:var(--text2)}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.stat-card{background:var(--bg2);border-radius:var(--radius);padding:12px 14px}
+.stat-label{font-size:11px;color:var(--text2);margin-bottom:5px}
+.stat-value{font-size:21px;font-weight:500;color:var(--text)}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* Cards */
+.card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:12px}
+.card-head{padding:11px 15px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:500}
+.card-body{padding:14px 15px}
+
+/* Table rows */
+.tbl-head{display:grid;padding:7px 15px;border-bottom:0.5px solid var(--border);background:var(--bg2)}
+.tbl-head span{font-size:11px;font-weight:500;color:var(--text2)}
+.tbl-row{display:grid;padding:9px 15px;border-bottom:0.5px solid var(--border);align-items:center;font-size:12px;transition:background .1s}
+.tbl-row:last-child{border-bottom:none}
+.tbl-row:hover{background:var(--bg2)}
+.row-name{font-weight:500;font-size:12px;color:var(--text)}
+.row-sub{font-size:11px;color:var(--text2);margin-top:1px}
+.row-actions{display:flex;gap:5px;justify-content:flex-end}
+
+/* Warmup bars */
+.wu-bars{display:flex;align-items:flex-end;gap:2px}
+.wu-bar{border-radius:2px 2px 0 0;flex:1}
+.wu-bar.done{background:var(--blue);opacity:.7}
+.wu-bar.today{background:var(--blue)}
+.wu-bar.future{background:var(--border);opacity:1}
+
+/* Progress ring */
+.p-ring{position:relative;flex-shrink:0}
+.p-ring svg{display:block;transform:rotate(-90deg)}
+.p-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.p-ring-pct{font-size:12px;font-weight:500}
+.p-ring-lbl{font-size:9px;color:var(--text3)}
+
+/* Toggle */
+.toggle{width:32px;height:18px;background:var(--border2);border-radius:9px;cursor:pointer;position:relative;transition:background .15s;display:inline-block;flex-shrink:0}
+.toggle.on{background:var(--green)}
+.toggle-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.toggle.on .toggle-knob{transform:translateX(14px)}
+
+/* Form */
+.form-group{margin-bottom:13px}
+.form-label{display:block;font-size:11px;font-weight:500;color:var(--text2);margin-bottom:4px}
+.form-input{width:100%;border:0.5px solid var(--border2);border-radius:var(--radius);padding:7px 10px;font-size:12px;font-family:inherit;background:var(--bg);color:var(--text);transition:border .1s}
+.form-input:focus{outline:none;border-color:var(--blue)}
+.form-hint{font-size:11px;color:var(--text3);margin-top:4px}
+.form-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+
+/* Warmup config block */
+.wu-config{background:var(--bg2);border-radius:var(--radius);padding:13px;margin-bottom:13px}
+.wu-config-title{font-size:12px;font-weight:500;margin-bottom:11px;display:flex;align-items:center;gap:6px;color:var(--text)}
+.wu-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-bottom:9px}
+.wu-row:last-child{margin-bottom:0}
+.wu-row-lbl{color:var(--text2)}
+.wu-input{width:68px;border:0.5px solid var(--border2);border-radius:5px;padding:4px 8px;font-size:12px;font-family:inherit;background:var(--bg);color:var(--text);text-align:right}
+.wu-input:focus{outline:none;border-color:var(--blue)}
+
+/* DNS table */
+.dns-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.dns-tbl th{padding:8px 12px;text-align:left;font-size:11px;font-weight:500;color:var(--text2);background:var(--bg2);border-bottom:0.5px solid var(--border)}
+.dns-tbl td{padding:8px 12px;border-bottom:0.5px solid var(--border);vertical-align:middle}
+.dns-tbl tr:last-child td{border-bottom:none}
+.dns-type{background:var(--bg2);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:500;color:var(--text2);font-family:monospace}
+.dns-mono{font-family:monospace;font-size:11px;color:var(--text);word-break:break-all}
+.copy-btn{padding:2px 7px;border:0.5px solid var(--border2);border-radius:4px;font-size:10px;background:var(--bg);color:var(--text2);cursor:pointer;font-family:inherit}
+.copy-btn:hover{background:var(--bg2)}
+.copy-btn.copied{background:var(--green-bg);color:var(--green-text);border-color:transparent}
+
+/* Check rows */
+.check-row{display:flex;align-items:center;gap:9px;font-size:12px;padding:8px 0;border-bottom:0.5px solid var(--border)}
+.check-row:last-child{border-bottom:none}
+.chk-icon{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.chk-ok{background:var(--green-bg);color:var(--green)}
+.chk-warn{background:var(--amber-bg);color:var(--amber)}
+.chk-bad{background:var(--red-bg);color:var(--red)}
+
+/* Modal overlay (uses min-height trick — no position:fixed) */
+.modal-overlay{display:none;min-height:520px;background:rgba(0,0,0,.4);border-radius:var(--radius-lg);align-items:flex-start;justify-content:center;padding:40px 20px;margin-bottom:16px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);width:500px;max-width:100%}
+.modal-head{padding:13px 17px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-size:13px;font-weight:500}
+.modal-body{padding:17px}
+.modal-footer{padding:11px 17px;border-top:0.5px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+
+/* Stepper */
+.stepper{display:flex;align-items:center;gap:0;margin-bottom:20px}
+.step{display:flex;align-items:center;gap:6px}
+.step-num{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:var(--text2);flex-shrink:0;transition:all .2s}
+.step-num.active{border-color:var(--blue);background:var(--blue);color:#fff}
+.step-num.done{border-color:var(--green);background:var(--green);color:#fff}
+.step-lbl{font-size:12px;color:var(--text2)}
+.step-lbl.active{color:var(--text);font-weight:500}
+.step-line{flex:1;height:1px;background:var(--border);margin:0 8px}
+
+/* OAuth box */
+.oauth-box{background:var(--blue-bg);border-radius:var(--radius);padding:12px;display:flex;gap:10px;align-items:flex-start;margin-bottom:13px;font-size:12px;color:var(--blue-text)}
+.oauth-box strong{display:block;margin-bottom:2px}
+
+/* Page sections */
+.section{display:none}
+.section.active{display:block}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.page-title{font-size:15px;font-weight:500}
+.page-sub{font-size:12px;color:var(--text2);margin-top:2px}
+
+/* Warmup detail cards */
+.wu-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:1}
+.wu-detail-card{background:var(--bg2);border-radius:var(--radius);padding:10px}
+.wu-detail-lbl{font-size:11px;color:var(--text2);margin-bottom:3px}
+.wu-detail-val{font-size:15px;font-weight:500}
+
+.inbox-nav-badge{margin-left:auto;background:var(--blue);color:#fff;font-size:10px;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center}
+</style>
+
+<div class="shell">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-icon"><i class="ti ti-mail" aria-hidden="true"></i></div>
+    MailFlow
+  </div>
+  <nav style="padding:8px 0">
+    <div class="nav-section">Overview</div>
+    <div class="nav-item" onclick="gotoSection('dashboard')"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Dashboard</div>
+    <div class="nav-section">Infrastructure</div>
+    <div class="nav-item active" onclick="gotoSection('domains')"><i class="ti ti-world" aria-hidden="true"></i>Domains</div>
+    <div class="nav-item" onclick="gotoSection('inboxes')"><i class="ti ti-mail" aria-hidden="true"></i>Inboxes</div>
+    <div class="nav-item" onclick="gotoSection('warmup')"><i class="ti ti-flame" aria-hidden="true"></i>Warmup</div>
+    <div class="nav-item" onclick="gotoSection('dns')"><i class="ti ti-shield-check" aria-hidden="true"></i>DNS setup</div>
+    <div class="nav-section">Sending</div>
+    <div class="nav-item" onclick="gotoSection('campaigns')"><i class="ti ti-send" aria-hidden="true"></i>Campaigns</div>
+    <div class="nav-item" onclick="gotoSection('contacts')"><i class="ti ti-users" aria-hidden="true"></i>Contacts</div>
+    <div class="nav-item" onclick="gotoSection('inbox-replies')"><i class="ti ti-inbox" aria-hidden="true"></i>Inbox<span class="inbox-nav-badge">7</span></div>
+    <div class="nav-section">Reporting</div>
+    <div class="nav-item" onclick="gotoSection('analytics')"><i class="ti ti-chart-bar" aria-hidden="true"></i>Analytics</div>
+    <div class="nav-item" onclick="gotoSection('settings')"><i class="ti ti-settings" aria-hidden="true"></i>Settings</div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="health-row"><div class="dot"></div>acme.com — healthy</div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span style="font-size:15px;font-weight:500" id="topbar-title">Domains</span>
+    </div>
+    <div style="display:flex;gap:8px" id="topbar-actions">
+      <button class="btn" onclick="openModal('add-domain')"><i class="ti ti-plus" aria-hidden="true"></i>Add domain</button>
+      <button class="btn primary" onclick="openModal('add-inbox')"><i class="ti ti-mail" aria-hidden="true"></i>Add inbox</button>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- ── DOMAINS ── -->
+    <div id="sec-domains" class="section active">
+      <div class="page-header">
+        <div><div class="page-title">Sending domains</div><div class="page-sub">Manage sending domains and monitor health</div></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Total domains</div><div class="stat-value">3</div><div class="stat-sub">2 verified</div></div>
+        <div class="stat-card"><div class="stat-label">Healthy</div><div class="stat-value" style="color:var(--green)">2</div><div class="stat-sub">SPF + DKIM + DMARC</div></div>
+        <div class="stat-card"><div class="stat-label">Warming up</div><div class="stat-value" style="color:var(--blue)">1</div><div class="stat-sub">Day 14 of 30</div></div>
+        <div class="stat-card"><div class="stat-label">Total inboxes</div><div class="stat-value">7</div><div class="stat-sub">across all domains</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head">All domains<span style="font-size:11px;font-weight:400;color:var(--text2)">3 domains</span></div>
+        <div class="tbl-head" style="grid-template-columns:minmax(0,1fr) 110px 130px 60px 100px 110px">
+          <span>Domain</span><span>Status</span><span>DNS health</span><span>Inboxes</span><span>Daily limit</span><span style="text-align:right">Actions</span>
+        </div>
+        <div class="tbl-row" style="grid-template-columns:minmax(0,1fr) 110px 130px 60px 100px 110px">
+          <div><div class="row-name">acme.com</div><div class="row-sub">Primary sending domain</div></div>
+          <span class="pill pill-green"><i class="ti ti-check" style="font-size:10px" aria-hidden="true"></i>Healthy</span>
+          <span class="pill pill-green">SPF · DKIM · DMARC</span>
+          <span>4</span><span>5,000 / day</span>
+          <div class="row-actions">
+            <button class="btn sm" onclick="gotoSection('dns')">DNS</button>
+            <button class="btn sm" onclick="gotoSection('warmup')">Warmup</button>
+          </div>
+        </div>
+        <div class="tbl-row" style="grid-template-columns:minmax(0,1fr) 110px 130px 60px 100px 110px">
+          <div><div class="row-name">mail.acme.com</div><div class="row-sub">Subdomain — warming up</div></div>
+          <span class="pill pill-blue">Warming</span>
+          <span class="pill pill-green">SPF · DKIM · DMARC</span>
+          <span>2</span><span>800 / day</span>
+          <div class="row-actions">
+            <button class="btn sm" onclick="gotoSection('warmup')">Warmup</button>
+          </div>
+        </div>
+        <div class="tbl-row" style="grid-template-columns:minmax(0,1fr) 110px 130px 60px 100px 110px">
+          <div><div class="row-name">outreach.acme.com</div><div class="row-sub">Pending DNS verification</div></div>
+          <span class="pill pill-amber">Pending</span>
+          <span class="pill pill-amber">SPF only</span>
+          <span style="color:var(--text3)">1</span><span style="color:var(--text3)">—</span>
+          <div class="row-actions">
+            <button class="btn sm" onclick="gotoSection('dns')">Verify DNS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── INBOXES ── -->
+    <div id="sec-inboxes" class="section">
+      <div class="page-header">
+        <div><div class="page-title">Inboxes</div><div class="page-sub">Connected accounts used for sending and reply tracking</div></div>
+        <button class="btn primary" onclick="openModal('add-inbox')"><i class="ti ti-plus" aria-hidden="true"></i>Add inbox</button>
+      </div>
+      <div class="card">
+        <div class="card-head">All inboxes<span style="font-size:11px;font-weight:400;color:var(--text2)">7 accounts</span></div>
+        <div class="tbl-head" style="grid-template-columns:minmax(0,1fr) 90px 80px 90px 120px 80px">
+          <span>Inbox</span><span>Provider</span><span>Status</span><span>Sent today</span><span>Warmup progress</span><span>Actions</span>
+        </div>
+        <div id="inbox-table-body"></div>
+      </div>
+    </div>
+
+    <!-- ── WARMUP ── -->
+    <div id="sec-warmup" class="section">
+      <div class="page-header">
+        <div><div class="page-title">Email warmup</div><div class="page-sub">Gradual sender reputation building — similar to Instantly</div></div>
+        <button class="btn primary" onclick="openModal('warmup-cfg')"><i class="ti ti-settings" aria-hidden="true"></i>Global settings</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Warming now</div><div class="stat-value">3</div><div class="stat-sub">of 7 inboxes</div></div>
+        <div class="stat-card"><div class="stat-label">Warmup emails today</div><div class="stat-value">240</div><div class="stat-sub">auto-sent by pool</div></div>
+        <div class="stat-card"><div class="stat-label">Pool open rate</div><div class="stat-value" style="color:var(--green)">94%</div><div class="stat-sub">warmup pool opens</div></div>
+        <div class="stat-card"><div class="stat-label">Avg health score</div><div class="stat-value" style="color:var(--green)">84</div><div class="stat-sub">out of 100</div></div>
+      </div>
+      <div id="warmup-inbox-cards"></div>
+    </div>
+
+    <!-- ── DNS SETUP ── -->
+    <div id="sec-dns" class="section">
+      <div class="page-header">
+        <div><div class="page-title">DNS setup</div><div class="page-sub">Add these records to your DNS provider (Cloudflare, GoDaddy, Namecheap…)</div></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="btn" style="padding:5px 10px;font-size:12px">
+            <option>acme.com</option><option>mail.acme.com</option><option>outreach.acme.com</option>
+          </select>
+          <button class="btn" onclick="recheckDns(this)"><i class="ti ti-refresh" aria-hidden="true"></i>Re-check DNS</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-head">Verification status</div>
+        <div class="card-body">
+          <div class="check-row"><div class="chk-icon chk-ok"><i class="ti ti-check" style="font-size:11px" aria-hidden="true"></i></div><div><strong>SPF</strong> — TXT record found and valid</div><span class="pill pill-green" style="margin-left:auto">Verified</span></div>
+          <div class="check-row"><div class="chk-icon chk-ok"><i class="ti ti-check" style="font-size:11px" aria-hidden="true"></i></div><div><strong>DKIM</strong> — CNAME resolves correctly (2048-bit key)</div><span class="pill pill-green" style="margin-left:auto">Verified</span></div>
+          <div class="check-row"><div class="chk-icon chk-ok"><i class="ti ti-check" style="font-size:11px" aria-hidden="true"></i></div><div><strong>DMARC</strong> — p=quarantine, aggregate reporting active</div><span class="pill pill-green" style="margin-left:auto">Verified</span></div>
+          <div class="check-row"><div class="chk-icon chk-warn"><i class="ti ti-alert-triangle" style="font-size:11px" aria-hidden="true"></i></div><div><strong>MX records</strong> — add for IMAP reply tracking</div><span class="pill pill-amber" style="margin-left:auto">Optional</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">DNS records to add<button class="btn sm" onclick="copyAll()"><i class="ti ti-copy" aria-hidden="true"></i>Copy all</button></div>
+        <table class="dns-tbl">
+          <thead><tr><th>Type</th><th>Host / Name</th><th>Value</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><span class="dns-type">TXT</span></td><td class="dns-mono">@</td><td class="dns-mono">v=spf1 include:sendgrid.net include:amazonses.com ~all</td><td><button class="copy-btn" onclick="copyDns(this,'v=spf1 include:sendgrid.net include:amazonses.com ~all')">Copy</button></td></tr>
+            <tr><td><span class="dns-type">CNAME</span></td><td class="dns-mono">s1._domainkey</td><td class="dns-mono">s1.domainkey.u12345678.wl.sendgrid.net</td><td><button class="copy-btn" onclick="copyDns(this,'s1.domainkey.u12345678.wl.sendgrid.net')">Copy</button></td></tr>
+            <tr><td><span class="dns-type">CNAME</span></td><td class="dns-mono">s2._domainkey</td><td class="dns-mono">s2.domainkey.u12345678.wl.sendgrid.net</td><td><button class="copy-btn" onclick="copyDns(this,'s2.domainkey.u12345678.wl.sendgrid.net')">Copy</button></td></tr>
+            <tr><td><span class="dns-type">TXT</span></td><td class="dns-mono">_dmarc</td><td class="dns-mono">v=DMARC1; p=quarantine; rua=mailto:dmarc@acme.com; pct=100</td><td><button class="copy-btn" onclick="copyDns(this,'v=DMARC1; p=quarantine; rua=mailto:dmarc@acme.com; pct=100')">Copy</button></td></tr>
+            <tr><td><span class="dns-type">MX</span></td><td class="dns-mono">@</td><td class="dns-mono">10 inbound-smtp.us-east-1.amazonaws.com</td><td><button class="copy-btn" onclick="copyDns(this,'10 inbound-smtp.us-east-1.amazonaws.com')">Copy</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Other section placeholders -->
+    <div id="sec-dashboard" class="section"><div class="page-header"><div class="page-title">Dashboard</div></div><div style="color:var(--text2);font-size:13px">← Select a section from the sidebar</div></div>
+    <div id="sec-campaigns" class="section"><div class="page-header"><div class="page-title">Campaigns</div></div><div style="color:var(--text2);font-size:13px">Campaign management panel</div></div>
+    <div id="sec-contacts" class="section"><div class="page-header"><div class="page-title">Contacts</div></div><div style="color:var(--text2);font-size:13px">Contact management panel</div></div>
+    <div id="sec-inbox-replies" class="section"><div class="page-header"><div class="page-title">Inbox</div></div><div style="color:var(--text2);font-size:13px">Reply inbox panel</div></div>
+    <div id="sec-analytics" class="section"><div class="page-header"><div class="page-title">Analytics</div></div><div style="color:var(--text2);font-size:13px">Analytics panel</div></div>
+    <div id="sec-settings" class="section"><div class="page-header"><div class="page-title">Settings</div></div><div style="color:var(--text2);font-size:13px">Settings panel</div></div>
+
+    <!-- ── MODAL: Add Domain ── -->
+    <div id="modal-add-domain" class="modal-overlay">
+      <div class="modal">
+        <div class="modal-head"><span class="modal-title">Add sending domain</span><button class="btn sm" onclick="closeModal('add-domain')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+        <div class="modal-body">
+          <div class="stepper" id="domain-stepper">
+            <div class="step"><div class="step-num active" id="dsn1">1</div><span class="step-lbl active" id="dsl1">Domain</span></div>
+            <div class="step-line"></div>
+            <div class="step"><div class="step-num" id="dsn2">2</div><span class="step-lbl" id="dsl2">DNS records</span></div>
+            <div class="step-line"></div>
+            <div class="step"><div class="step-num" id="dsn3">3</div><span class="step-lbl" id="dsl3">Verify</span></div>
+          </div>
+          <div id="domain-step-1">
+            <div class="form-group"><label class="form-label">Domain name</label><input class="form-input" id="domain-name-inp" placeholder="mail.yourcompany.com"/><div class="form-hint">Use a subdomain (e.g. mail.yourco.com) to protect your root domain's sender reputation</div></div>
+            <div class="form-group"><label class="form-label">Email provider</label><select class="form-input form-select" id="domain-provider"><option value="sendgrid">SendGrid</option><option value="ses">Amazon SES</option><option value="postmark">Postmark</option><option value="google">Google Workspace</option><option value="ms">Microsoft 365</option><option value="smtp">Custom SMTP</option></select></div>
+            <div class="form-row2">
+              <div class="form-group"><label class="form-label">Purpose</label><select class="form-input form-select"><option>Outbound campaigns</option><option>Transactional</option><option>Both</option></select></div>
+              <div class="form-group"><label class="form-label">Auto-start warmup</label><select class="form-input form-select"><option>Yes — start immediately</option><option>No — manual start</option></select></div>
+            </div>
+          </div>
+          <div id="domain-step-2" style="display:none">
+            <div style="background:var(--bg2);border-radius:var(--radius);padding:11px;font-size:12px;color:var(--text2);margin-bottom:13px">Add the records below in your DNS provider. Changes take up to 48 hours but usually propagate in under 30 minutes.</div>
+            <table class="dns-tbl">
+              <thead><tr><th>Type</th><th>Host</th><th>Value</th></tr></thead>
+              <tbody>
+                <tr><td><span class="dns-type">TXT</span></td><td class="dns-mono">@</td><td class="dns-mono">v=spf1 include:sendgrid.net ~all</td></tr>
+                <tr><td><span class="dns-type">CNAME</span></td><td class="dns-mono">s1._domainkey</td><td class="dns-mono">s1.domainkey.u12345.wl.sendgrid.net</td></tr>
+                <tr><td><span class="dns-type">TXT</span></td><td class="dns-mono">_dmarc</td><td class="dns-mono">v=DMARC1; p=quarantine; rua=mailto:dmarc@yourdomain.com</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="domain-step-3" style="display:none;text-align:center;padding:28px 0">
+            <div id="verify-icon" style="font-size:32px;margin-bottom:12px"><i class="ti ti-loader-2" style="color:var(--blue)" aria-hidden="true"></i></div>
+            <div id="verify-msg" style="font-size:13px;font-weight:500;margin-bottom:5px">Checking DNS records…</div>
+            <div style="font-size:12px;color:var(--text3)">Usually takes a few seconds</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal('add-domain')">Cancel</button>
+          <button class="btn primary" id="domain-next-btn" onclick="domainNext()">Next — add DNS records</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Add Inbox ── -->
+    <div id="modal-add-inbox" class="modal-overlay">
+      <div class="modal">
+        <div class="modal-head"><span class="modal-title">Add inbox</span><button class="btn sm" onclick="closeModal('add-inbox')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+        <div class="modal-body">
+          <div class="form-row2">
+            <div class="form-group"><label class="form-label">Email address</label><input class="form-input" placeholder="alex@acme.com"/></div>
+            <div class="form-group"><label class="form-label">Display name</label><input class="form-input" placeholder="Alex at Acme"/></div>
+          </div>
+          <div class="form-row2">
+            <div class="form-group"><label class="form-label">Domain</label><select class="form-input form-select"><option>acme.com</option><option>mail.acme.com</option><option>outreach.acme.com</option></select></div>
+            <div class="form-group"><label class="form-label">Provider</label><select class="form-input form-select" id="inbox-provider" onchange="onProviderChange()"><option value="google">Google Workspace</option><option value="ms">Microsoft 365</option><option value="sendgrid">SendGrid</option><option value="ses">Amazon SES</option><option value="smtp">Custom SMTP / IMAP</option></select></div>
+          </div>
+          <div id="oauth-box" class="oauth-box"><i class="ti ti-brand-google" style="font-size:18px;flex-shrink:0" aria-hidden="true"></i><div><strong>Connect via OAuth — no passwords stored.</strong>Click below to authorize MailFlow to send and read replies from this Google account.</div></div>
+          <div id="smtp-fields" style="display:none">
+            <div class="form-row2">
+              <div class="form-group"><label class="form-label">SMTP host</label><input class="form-input" placeholder="smtp.example.com"/></div>
+              <div class="form-group"><label class="form-label">SMTP port</label><input class="form-input" type="number" placeholder="587"/></div>
+            </div>
+            <div class="form-row2">
+              <div class="form-group"><label class="form-label">IMAP host</label><input class="form-input" placeholder="imap.example.com"/></div>
+              <div class="form-group"><label class="form-label">IMAP port</label><input class="form-input" type="number" placeholder="993"/></div>
+            </div>
+            <div class="form-group"><label class="form-label">App password</label><input class="form-input" type="password" placeholder="••••••••••••"/><div class="form-hint">Use an app-specific password — not your account password. <a href="#" style="color:var(--blue)">How to create one →</a></div></div>
+          </div>
+          <div class="wu-config">
+            <div class="wu-config-title"><i class="ti ti-flame" style="font-size:14px;color:var(--amber)" aria-hidden="true"></i>Warmup settings for this inbox</div>
+            <div class="wu-row"><span class="wu-row-lbl">Enable warmup immediately</span><div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div></div>
+            <div class="wu-row"><span class="wu-row-lbl">Start volume (emails / day)</span><input class="wu-input" value="2" type="number" min="1" max="10"/></div>
+            <div class="wu-row"><span class="wu-row-lbl">Target volume (emails / day)</span><input class="wu-input" value="40" type="number" min="10" max="200"/></div>
+            <div class="wu-row"><span class="wu-row-lbl">Ramp duration (days)</span><input class="wu-input" value="30" type="number" min="14" max="60"/></div>
+            <div class="wu-row"><span class="wu-row-lbl">Reply to warmup emails</span><div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div></div>
+            <div class="wu-row"><span class="wu-row-lbl">Rescue from spam folder</span><div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal('add-inbox')">Cancel</button>
+          <button class="btn primary" id="inbox-connect-btn" onclick="closeModal('add-inbox')"><i class="ti ti-brand-google" aria-hidden="true"></i>Connect with Google</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Warmup config per inbox ── -->
+    <div id="modal-warmup-cfg" class="modal-overlay">
+      <div class="modal">
+        <div class="modal-head"><span class="modal-title">Warmup settings</span><button class="btn sm" onclick="closeModal('warmup-cfg')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+        <div class="modal-body">
+          <div class="wu-row" style="margin-bottom:14px"><strong>Warmup active</strong><div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div></div>
+          <div class="wu-config">
+            <div class="wu-config-title"><i class="ti ti-adjustments" style="font-size:14px" aria-hidden="true"></i>Volume schedule</div>
+            <div class="wu-row"><span class="wu-row-lbl">Today's sends (day 14)</span><input class="wu-input" value="30"/></div>
+            <div class="wu-row"><span class="wu-row-lbl">Final target (day 30+)</span><input class="wu-input" value="40"/></div>
+            <div class="wu-row"><span class="wu-row-lbl">Daily increase step</span><input class="wu-input" value="2"/></div>
+            <div class="wu-row"><span class="wu-row-lbl">Send window</span>
+              <select class="wu-input" style="width:100px"><option>8am–6pm</option><option>9am–5pm</option><option>All day</option></select>
+            </div>
+          </div>
+          <div class="wu-config">
+            <div class="wu-config-title"><i class="ti ti-users" style="font-size:14px" aria-hidden="true"></i>Warmup pool behaviour</div>
+            <div class="wu-row"><span class="wu-row-lbl">Auto-reply to warmup emails</span><div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div></div>
+            <div class="wu-row"><span class="wu-row-lbl">Rescue from spam folder</span><div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div></div>
+            <div class="wu-row"><span class="wu-row-lbl">Pool open rate target</span><input class="wu-input" value="90" type="number"/>%</div>
+            <div class="wu-row"><span class="wu-row-lbl">Pool reply rate target</span><input class="wu-input" value="30" type="number"/>%</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal('warmup-cfg')">Cancel</button>
+          <button class="btn primary" onclick="closeModal('warmup-cfg')"><i class="ti ti-check" aria-hidden="true"></i>Save settings</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+const INBOXES = [
+  {name:'Alex Johnson',email:'alex@acme.com',provider:'Google',status:'active',sent:47,limit:50,day:30,score:94},
+  {name:'Sarah Chen',email:'sarah@acme.com',provider:'Google',status:'active',sent:38,limit:50,day:28,score:91},
+  {name:'Marcus Webb',email:'marcus@acme.com',provider:'M365',status:'active',sent:22,limit:50,day:22,score:88},
+  {name:'Priya Nair',email:'priya@mail.acme.com',provider:'SMTP',status:'warming',sent:18,limit:30,day:14,score:79},
+  {name:'Jordan Kim',email:'jordan@mail.acme.com',provider:'Google',status:'warming',sent:12,limit:20,day:10,score:72},
+  {name:'Lisa Torres',email:'lisa@outreach.acme.com',provider:'SendGrid',status:'paused',sent:0,limit:40,day:8,score:61},
+  {name:'Dev account',email:'dev@acme.com',provider:'SMTP',status:'active',sent:5,limit:50,day:30,score:88},
+];
+
+function statusPill(s){
+  if(s==='active') return '<span class="pill pill-green">Active</span>';
+  if(s==='warming') return '<span class="pill pill-blue">Warming</span>';
+  return '<span class="pill pill-amber">Paused</span>';
+}
+
+function miniWuBars(day,total=30,h=28){
+  const n=20;
+  let html=`<div class="wu-bars" style="height:${h}px;width:80px">`;
+  for(let i=0;i<n;i++){
+    const d=Math.round(i*total/n);
+    const barH=Math.round(6+(d/total)*(h-6));
+    const cls=d<day?'done':d===day?'today':'future';
+    html+=`<div class="wu-bar ${cls}" style="height:${barH}px"></div>`;
+  }
+  return html+'</div>';
+}
+
+function buildInboxTable(){
+  const el=document.getElementById('inbox-table-body');
+  el.innerHTML=INBOXES.map(i=>`
+    <div class="tbl-row" style="grid-template-columns:minmax(0,1fr) 90px 80px 90px 120px 80px">
+      <div><div class="row-name">${i.name}</div><div class="row-sub">${i.email}</div></div>
+      <span style="font-size:12px;color:var(--text2)">${i.provider}</span>
+      ${statusPill(i.status)}
+      <span style="font-size:12px">${i.sent} / ${i.limit}</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        ${miniWuBars(i.day)}
+        <span style="font-size:11px;color:var(--text3)">d${i.day}</span>
+      </div>
+      <div class="row-actions">
+        <button class="btn sm" onclick="openModal('warmup-cfg')"><i class="ti ti-settings" style="font-size:12px" aria-hidden="true"></i></button>
+        <button class="btn sm danger"><i class="ti ti-trash" style="font-size:12px" aria-hidden="true"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function buildWarmupCards(){
+  const el=document.getElementById('warmup-inbox-cards');
+  const warming=INBOXES.filter(i=>i.day<30||i.status==='warming');
+  if(!warming.length){el.innerHTML='<div style="text-align:center;padding:40px;color:var(--text2)">No inboxes warming up. Add an inbox to begin.</div>';return;}
+  el.innerHTML=warming.map(i=>{
+    const pct=Math.round(i.day/30*100);
+    const C=2*Math.PI*22;
+    const dash=Math.round(pct/100*C);
+    const scoreColor=i.score>=80?'var(--green)':i.score>=60?'var(--amber)':'var(--red)';
+    const bars30=Array.from({length:30},(_,d)=>{
+      const h=Math.round(8+(d/29)*28);
+      const cls=d<i.day?'done':d===i.day?'today':'future';
+      return`<div class="wu-bar ${cls}" style="height:${h}px;min-width:6px"></div>`;
+    }).join('');
+    return`<div class="card">
+      <div class="card-head">
+        <div>
+          <div class="row-name">${i.email}</div>
+          <div class="row-sub">${i.provider} &middot; Day ${i.day} of 30</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${statusPill(i.status)}
+          <button class="btn sm" onclick="openModal('warmup-cfg')"><i class="ti ti-settings" style="font-size:11px" aria-hidden="true"></i>Settings</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="display:flex;gap:16px;align-items:center;margin-bottom:14px">
+          <div class="p-ring" style="width:52px;height:52px">
+            <svg width="52" height="52" viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--bg2)" stroke-width="5"/>
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--blue)" stroke-width="5"
+                stroke-dasharray="${Math.round(dash)} ${Math.round(C)}" stroke-linecap="round"/>
+            </svg>
+            <div class="p-ring-center"><span class="p-ring-pct">${pct}%</span><span class="p-ring-lbl">done</span></div>
+          </div>
+          <div class="wu-detail-grid">
+            <div class="wu-detail-card"><div class="wu-detail-lbl">Today's volume</div><div class="wu-detail-val">${i.sent} / ${i.limit}</div></div>
+            <div class="wu-detail-card"><div class="wu-detail-lbl">Health score</div><div class="wu-detail-val" style="color:${scoreColor}">${i.score}</div></div>
+          </div>
+        </div>
+        <div style="font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">30-day warmup progress</div>
+        <div class="wu-bars" style="height:36px;gap:2px">${bars30}</div>
+        <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--text3)">
+          <span>Day 1</span><span>Day 15</span><span>Day 30</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* Navigation */
+const sections=['dashboard','domains','inboxes','warmup','dns','campaigns','contacts','inbox-replies','analytics','settings'];
+const titles={dashboard:'Dashboard',domains:'Domains',inboxes:'Inboxes',warmup:'Warmup',dns:'DNS setup',campaigns:'Campaigns',contacts:'Contacts','inbox-replies':'Inbox',analytics:'Analytics',settings:'Settings'};
+
+function gotoSection(id){
+  sections.forEach(s=>{
+    const el=document.getElementById('sec-'+s);
+    if(el) el.classList.toggle('active',s===id);
+  });
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    if(el.textContent.toLowerCase().includes(id.substring(0,5))) el.classList.add('active');
+  });
+  document.getElementById('topbar-title').textContent=titles[id]||id;
+}
+
+/* Modals */
+function openModal(id){
+  const el=document.getElementById('modal-'+id);
+  if(el) el.classList.add('open');
+}
+function closeModal(id){
+  const el=document.getElementById('modal-'+id);
+  if(el) el.classList.remove('open');
+  if(id==='add-domain'){dStep=1;updateDomainStepper();}
+}
+
+/* Domain stepper */
+let dStep=1;
+function domainNext(){
+  if(dStep===1){dStep=2;updateDomainStepper();}
+  else if(dStep===2){dStep=3;updateDomainStepper();
+    setTimeout(()=>{
+      document.getElementById('verify-icon').innerHTML='<i class="ti ti-circle-check" style="color:var(--green);font-size:32px" aria-hidden="true"></i>';
+      document.getElementById('verify-msg').textContent='All DNS records verified!';
+      document.getElementById('domain-next-btn').textContent='Done — start warmup';
+    },2200);
+  }
+  else{closeModal('add-domain');}
+}
+function updateDomainStepper(){
+  for(let n=1;n<=3;n++){
+    const num=document.getElementById('dsn'+n);
+    const lbl=document.getElementById('dsl'+n);
+    const step=document.getElementById('domain-step-'+n);
+    num.className='step-num'+(n<dStep?' done':n===dStep?' active':'');
+    num.textContent=n<dStep?'✓':String(n);
+    lbl.className='step-lbl'+(n===dStep?' active':'');
+    if(step) step.style.display=n===dStep?'block':'none';
+  }
+  const labels=['Next — add DNS records','Next — verify DNS','Start warmup'];
+  document.getElementById('domain-next-btn').textContent=labels[dStep-1];
+}
+updateDomainStepper();
+
+/* Inbox provider switcher */
+function onProviderChange(){
+  const v=document.getElementById('inbox-provider').value;
+  const isSmtp=v==='smtp'||v==='ses'||v==='sendgrid';
+  document.getElementById('smtp-fields').style.display=isSmtp?'block':'none';
+  document.getElementById('oauth-box').style.display=isSmtp?'none':'block';
+  const btn=document.getElementById('inbox-connect-btn');
+  if(v==='google') btn.innerHTML='<i class="ti ti-brand-google" aria-hidden="true"></i>Connect with Google';
+  else if(v==='ms') btn.innerHTML='<i class="ti ti-brand-windows" aria-hidden="true"></i>Connect with Microsoft';
+  else btn.innerHTML='<i class="ti ti-plug" aria-hidden="true"></i>Save and test connection';
+}
+
+/* DNS helpers */
+function copyDns(btn,text){
+  navigator.clipboard&&navigator.clipboard.writeText(text);
+  btn.textContent='Copied!';btn.classList.add('copied');
+  setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied');},1800);
+}
+function copyAll(){
+  const all='v=spf1 include:sendgrid.net include:amazonses.com ~all\ns1.domainkey.u12345678.wl.sendgrid.net\nv=DMARC1; p=quarantine; rua=mailto:dmarc@acme.com; pct=100';
+  navigator.clipboard&&navigator.clipboard.writeText(all);
+}
+function recheckDns(btn){
+  btn.disabled=true;btn.innerHTML='<i class="ti ti-loader-2" aria-hidden="true"></i>Checking…';
+  setTimeout(()=>{btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh" aria-hidden="true"></i>Re-check DNS';},2000);
+}
+
+buildInboxTable();
+buildWarmupCards();
+</script>
+</html>
